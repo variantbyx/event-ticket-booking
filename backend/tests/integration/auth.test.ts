@@ -10,15 +10,17 @@ import User from '../../src/models/User';
 describe('Auth API (/api/auth)', () => {
     beforeAll(async () => {
         await connectDB();
-    });
+    }, 15000);
 
     beforeEach(async () => {
         await User.deleteMany({});
     });
 
     afterAll(async () => {
-        await mongoose.connection.close();
-    });
+        if (mongoose.connection.readyState !== 0) {
+            await mongoose.connection.close();
+        }
+    }, 15000);
 
     describe('POST /api/auth/register', () => {
         it('registers a new user and returns 201 without passwordHash', async () => {

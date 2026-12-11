@@ -1,3 +1,4 @@
+import os from 'os';
 import mongoose from 'mongoose';
 
 const connectDB = async (uri?: string): Promise<void> => {
@@ -11,7 +12,9 @@ const connectDB = async (uri?: string): Promise<void> => {
         throw new Error('MongoDB connection URI is not defined');
     }
 
-    await mongoose.connect(mongoUri);
+    await mongoose.connect(mongoUri, {
+        runtimeAdapters: { os },
+    });
     if (process.env.NODE_ENV !== 'test') {
         console.log(`MongoDB connected: ${mongoose.connection.host}`);
     }

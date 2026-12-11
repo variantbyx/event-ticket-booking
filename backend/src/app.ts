@@ -1,13 +1,19 @@
-import express, { Application, Request, Response } from 'express';
+import express from 'express';
 import cors from 'cors';
+import authRoutes from './routes/authRoutes';
+import { errorHandler } from './middlewares/errorHandler';
 
-const app: Application = express();
+const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-app.get('/api/health', (_req: Request, res: Response) => {
+app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
 });
+
+app.use('/api/auth', authRoutes);
+
+app.use(errorHandler);
 
 export default app;
