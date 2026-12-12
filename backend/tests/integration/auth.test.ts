@@ -22,6 +22,8 @@ describe('Auth API (/api/auth)', () => {
         }
     }, 15000);
 
+    // these are 4 test cases we have written on the basis of system is built (Auth model)
+
     describe('POST /api/auth/register', () => {
         it('registers a new user and returns 201 without passwordHash', async () => {
             const res = await request(app).post('/api/auth/register').send({

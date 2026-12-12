@@ -1,0 +1,12 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const eventController_1 = require("../controllers/eventController");
+const authMiddleware_1 = require("../middlewares/authMiddleware");
+const router = (0, express_1.Router)();
+router.get('/', authMiddleware_1.verifyToken, eventController_1.getUpcomingEvents);
+router.get('/search', authMiddleware_1.verifyToken, eventController_1.searchEvents);
+router.post('/', authMiddleware_1.verifyToken, authMiddleware_1.requireAdmin, eventController_1.createEvent);
+router.put('/:id', authMiddleware_1.verifyToken, authMiddleware_1.requireAdmin, eventController_1.updateEvent);
+router.delete('/:id', authMiddleware_1.verifyToken, authMiddleware_1.requireAdmin, eventController_1.deleteEvent);
+exports.default = router;
