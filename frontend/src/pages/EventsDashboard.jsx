@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import api from '../api/client';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
+
+const toLocalDateTimeInput = (isoString) => {
+    const date = new Date(isoString);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
 
 const emptyEventForm = {
     eventCode: '',
@@ -58,7 +64,30 @@ export default function EventsDashboard() {
     };
 
     useEffect(() => {
-        fetchEvents();
+        let cancelled = false;
+        const loadEvents = async () => {
+            try {
+                const { data } = await api.get('/events');
+                if (!cancelled) {
+                    setEvents(data.events);
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setBanner({
+                        type: 'error',
+                        text: err.response?.data?.error || 'Failed to load events',
+                    });
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
+        loadEvents();
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     const handleSearch = async (e) => {
@@ -139,13 +168,12 @@ export default function EventsDashboard() {
 
     const openEditModal = (ev) => {
         setEditingId(ev._id);
-        const localIso = new Date(ev.dateTime).toISOString().slice(0, 16);
         setEventForm({
             eventCode: ev.eventCode,
             name: ev.name,
             venue: ev.venue,
             category: ev.category,
-            dateTime: localIso,
+            dateTime: toLocalDateTimeInput(ev.dateTime),
             ticketPrice: String(ev.ticketPrice),
             seatsAvailable: String(ev.seatsAvailable),
         });
@@ -184,6 +212,9 @@ export default function EventsDashboard() {
     };
 
     const handleDeleteEvent = async (eventId) => {
+        if (!window.confirm('Are you sure you want to delete this event?')) {
+            return;
+        }
         setBanner({ type: '', text: '' });
         try {
             await api.delete(`/events/${eventId}`);
@@ -319,6 +350,10 @@ export default function EventsDashboard() {
                         const isSoldOut = ev.seatsAvailable <= 0;
                         const isPast = new Date(ev.dateTime) <= new Date();
                         const disabled = isSoldOut || isPast;
+                        const ticketCount =
+                            ticketInputs[ev._id] === undefined
+                                ? 1
+                                : Number(ticketInputs[ev._id]) || 0;
 
                         return (
                             <div
@@ -356,29 +391,39 @@ export default function EventsDashboard() {
                                     </div>
 
                                     {/* Ticket Booking Control */}
-                                    <div className="flex items-center gap-2">
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            max={ev.seatsAvailable}
-                                            step="1"
-                                            disabled={disabled}
-                                            value={ticketInputs[ev._id] ?? 1}
-                                            onChange={(e) =>
-                                                setTicketInputs({
-                                                    ...ticketInputs,
-                                                    [ev._id]: e.target.value,
-                                                })
-                                            }
-                                            className="w-20 px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm disabled:bg-slate-100"
-                                        />
-                                        <button
-                                            disabled={disabled}
-                                            onClick={() => handleBook(ev._id)}
-                                            className="flex-1 py-1.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition disabled:bg-slate-300 disabled:cursor-not-allowed"
-                                        >
-                                            {isSoldOut ? 'Sold Out' : isPast ? 'Ended' : 'Book Tickets'}
-                                        </button>
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center gap-2">
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                max={ev.seatsAvailable}
+                                                step="1"
+                                                disabled={disabled}
+                                                value={ticketInputs[ev._id] ?? 1}
+                                                onChange={(e) =>
+                                                    setTicketInputs({
+                                                        ...ticketInputs,
+                                                        [ev._id]: e.target.value,
+                                                    })
+                                                }
+                                                className="w-20 px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm disabled:bg-slate-100"
+                                            />
+                                            <button
+                                                disabled={disabled}
+                                                onClick={() => handleBook(ev._id)}
+                                                className="flex-1 py-1.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition disabled:bg-slate-300 disabled:cursor-not-allowed"
+                                            >
+                                                {isSoldOut ? 'Sold Out' : isPast ? 'Ended' : 'Book Tickets'}
+                                            </button>
+                                        </div>
+                                        {!disabled && (
+                                            <p className="text-xs text-slate-500">
+                                                Total:{' '}
+                                                <span className="font-semibold text-slate-800">
+                                                    ₹{(ticketCount * ev.ticketPrice).toLocaleString('en-IN')}
+                                                </span>
+                                            </p>
+                                        )}
                                     </div>
 
                                     {/* Admin Controls */}

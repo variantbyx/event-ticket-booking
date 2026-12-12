@@ -22,10 +22,36 @@ export default function MyBookingsPage() {
     };
 
     useEffect(() => {
-        fetchBookings();
+        let cancelled = false;
+        const loadBookings = async () => {
+            try {
+                const { data } = await api.get('/bookings/me');
+                if (!cancelled) {
+                    setBookings(data.bookings);
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setBanner({
+                        type: 'error',
+                        text: err.response?.data?.error || 'Failed to load bookings',
+                    });
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
+        loadBookings();
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     const handleCancel = async (bookingId) => {
+        if (!window.confirm('Are you sure you want to cancel this booking?')) {
+            return;
+        }
         setBanner({ type: '', text: '' });
         try {
             await api.post(`/bookings/${bookingId}/cancel`);
