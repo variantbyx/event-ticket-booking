@@ -392,5 +392,74 @@ describe('Events API (/api/events)', () => {
                 .set('Authorization', `Bearer ${adminToken}`);
             expect(invalidIdRes.statusCode).toBe(400);
         });
+
+        it('allows updating an event with its own normalized eventCode and rejects case/whitespace duplicates or empty codes', async () => {
+            const ev1 = await Event.create({
+                eventCode: 'EVT-SELF',
+                name: 'Self Event',
+                venue: 'Hall A',
+                category: 'concert',
+                dateTime: futureDate(6),
+                ticketPrice: 500,
+                seatsAvailable: 40,
+            });
+            const ev2 = await Event.create({
+                eventCode: 'EVT-OTHER',
+                name: 'Other Event',
+                venue: 'Hall B',
+                category: 'sports',
+                dateTime: futureDate(7),
+                ticketPrice: 600,
+                seatsAvailable: 50,
+            });
+
+            const selfRes = await request(app)
+                .put(`/api/events/${ev1._id}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ eventCode: ' evt-self ', venue: 'Hall Updated' });
+            expect(selfRes.statusCode).toBe(200);
+            expect(selfRes.body.event.eventCode).toBe('EVT-SELF');
+            expect(selfRes.body.event.venue).toBe('Hall Updated');
+
+            const caseDupRes = await request(app)
+                .put(`/api/events/${ev2._id}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ eventCode: '  evt-self  ' });
+            expect(caseDupRes.statusCode).toBe(409);
+
+            for (const badCode of ['', '   ', null]) {
+                const emptyCodeRes = await request(app)
+                    .put(`/api/events/${ev1._id}`)
+                    .set('Authorization', `Bearer ${adminToken}`)
+                    .send({ eventCode: badCode });
+                expect(emptyCodeRes.statusCode).toBe(400);
+            }
+        });
+
+        it('handles concurrent duplicate event creation via unique index with 409', async () => {
+            const payload = {
+                eventCode: 'EVT-RACE',
+                name: 'Race Event',
+                venue: 'Arena',
+                category: 'sports',
+                dateTime: futureDate(10),
+                ticketPrice: 300,
+                seatsAvailable: 50,
+            };
+
+            const results = await Promise.all([
+                request(app)
+                    .post('/api/events')
+                    .set('Authorization', `Bearer ${adminToken}`)
+                    .send(payload),
+                request(app)
+                    .post('/api/events')
+                    .set('Authorization', `Bearer ${adminToken}`)
+                    .send(payload),
+            ]);
+
+            const statuses = results.map((r) => r.statusCode).sort();
+            expect(statuses).toEqual([201, 409]);
+        });
     });
 });

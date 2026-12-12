@@ -112,7 +112,10 @@ export class EventService {
     }
 
     async updateEvent(id: string, updates: Partial<IEvent>): Promise<HydratedDocument<IEvent>> {
-        if (updates.eventCode) {
+        if ('eventCode' in updates) {
+            if (typeof updates.eventCode !== 'string' || !updates.eventCode.trim()) {
+                throw new AppError('eventCode must be a non-empty string', 400);
+            }
             const normalized = updates.eventCode.toUpperCase().trim();
             const existing = await eventRepository.findByCode(normalized);
             if (existing && String(existing._id) !== id) {
