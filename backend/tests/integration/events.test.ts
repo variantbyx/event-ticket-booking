@@ -21,7 +21,7 @@ describe('Events API (/api/events)', () => {
 
     beforeAll(async () => {
         await connectDB();
-    });
+    }, 15000);
 
     beforeEach(async () => {
         await User.deleteMany({});
@@ -47,8 +47,10 @@ describe('Events API (/api/events)', () => {
     });
 
     afterAll(async () => {
-        await mongoose.connection.close();
-    });
+        if (mongoose.connection.readyState !== 0) {
+            await mongoose.connection.close();
+        }
+    }, 15000);
 
     describe('POST /api/events', () => {
         it('allows ADMIN to create a new event and returns 201', async () => {

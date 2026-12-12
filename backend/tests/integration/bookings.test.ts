@@ -24,7 +24,7 @@ describe('Bookings & Seat Allocation API', () => {
 
     beforeAll(async () => {
         await connectDB();
-    });
+    }, 15000);
 
     beforeEach(async () => {
         await Booking.deleteMany({});
@@ -60,8 +60,10 @@ describe('Bookings & Seat Allocation API', () => {
     });
 
     afterAll(async () => {
-        await mongoose.connection.close();
-    });
+        if (mongoose.connection.readyState !== 0) {
+            await mongoose.connection.close();
+        }
+    }, 15000);
 
     describe('POST /api/events/:id/book', () => {
         it('books valid tickets, snapshots totalPrice, and decrements seatsAvailable', async () => {
