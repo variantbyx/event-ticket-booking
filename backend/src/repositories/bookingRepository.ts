@@ -26,7 +26,7 @@ export class BookingRepository {
         return Booking.findOneAndUpdate(
             { _id: id, status: 'confirmed' },
             { $set: { status: 'cancelled' } },
-            { new: true }
+            { returnDocument: 'after' }
         );
     }
 }

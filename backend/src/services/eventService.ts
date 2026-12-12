@@ -3,6 +3,14 @@ import { AppError } from '../middlewares/errorHandler';
 import { IEvent } from '../models/Event';
 import { eventRepository, EventSearchFilters } from '../repositories/eventRepository';
 
+const parseValidDate = (value: string | Date, errorMessage: string): Date => {
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+        throw new AppError(errorMessage, 400);
+    }
+    return parsed;
+};
+
 export class EventService {
     async createEvent(input: {
         eventCode: string;
@@ -27,6 +35,8 @@ export class EventService {
             throw new AppError('Seats available must be a non-negative integer', 400);
         }
 
+        const parsedDate = parseValidDate(dateTime, 'Invalid event dateTime');
+
         const existing = await eventRepository.findByCode(eventCode);
         if (existing) {
             throw new AppError(`Event with code ${eventCode.toUpperCase()} already exists`, 409);
@@ -37,7 +47,7 @@ export class EventService {
             name,
             venue,
             category,
-            dateTime: new Date(dateTime),
+            dateTime: parsedDate,
             ticketPrice,
             seatsAvailable,
         });
@@ -60,10 +70,21 @@ export class EventService {
             filters.category = rawQuery.category.trim();
         }
         if (typeof rawQuery.startDate === 'string' && rawQuery.startDate.trim()) {
-            filters.startDate = rawQuery.startDate.trim();
+            const start = rawQuery.startDate.trim();
+            parseValidDate(start, 'Invalid startDate');
+            filters.startDate = start;
         }
         if (typeof rawQuery.endDate === 'string' && rawQuery.endDate.trim()) {
-            filters.endDate = rawQuery.endDate.trim();
+            const end = rawQuery.endDate.trim();
+            parseValidDate(end, 'Invalid endDate');
+            filters.endDate = end;
+        }
+        if (
+            filters.startDate &&
+            filters.endDate &&
+            new Date(filters.startDate) > new Date(filters.endDate)
+        ) {
+            throw new AppError('startDate cannot be after endDate', 400);
         }
         if (rawQuery.minPrice !== undefined && rawQuery.minPrice !== '') {
             const parsed = Number(rawQuery.minPrice);
@@ -79,6 +100,13 @@ export class EventService {
             }
             filters.maxPrice = parsed;
         }
+        if (
+            filters.minPrice !== undefined &&
+            filters.maxPrice !== undefined &&
+            filters.minPrice > filters.maxPrice
+        ) {
+            throw new AppError('minPrice cannot be greater than maxPrice', 400);
+        }
 
         return eventRepository.searchUpcoming(filters);
     }
@@ -91,6 +119,10 @@ export class EventService {
                 throw new AppError(`Event with code ${normalized} already exists`, 409);
             }
             updates.eventCode = normalized;
+        }
+
+        if (updates.dateTime !== undefined) {
+            updates.dateTime = parseValidDate(updates.dateTime, 'Invalid event dateTime');
         }
 
         if (updates.ticketPrice !== undefined && updates.ticketPrice < 0) {

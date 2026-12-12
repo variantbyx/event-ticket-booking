@@ -9,10 +9,11 @@ export const bookEventTickets = async (
     next: NextFunction
 ) => {
     try {
+        const body = req.body ?? {};
         const booking = await bookingService.bookTickets(
             req.user!.userId,
             getParamId(req.params.id),
-            req.body.tickets
+            body.tickets
         );
         return res.status(201).json({ booking });
     } catch (err) {
@@ -26,7 +27,8 @@ export const addEventSeats = async (
     next: NextFunction
 ) => {
     try {
-        const event = await bookingService.addSeats(getParamId(req.params.id), req.body.seats);
+        const body = req.body ?? {};
+        const event = await bookingService.addSeats(getParamId(req.params.id), body.seats);
         return res.status(200).json({ event });
     } catch (err) {
         return next(err);

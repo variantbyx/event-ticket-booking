@@ -8,6 +8,8 @@ const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const errorHandler_1 = require("../middlewares/errorHandler");
 const userRepository_1 = require("../repositories/userRepository");
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 6;
 class AuthService {
     generateToken(userId, role) {
         const secret = process.env.JWT_SECRET;
@@ -23,6 +25,12 @@ class AuthService {
         const { name, email, password, role } = input;
         if (!name || !email || !password) {
             throw new errorHandler_1.AppError('Name, email, and password are required', 400);
+        }
+        if (typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
+            throw new errorHandler_1.AppError('Please provide a valid email address', 400);
+        }
+        if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+            throw new errorHandler_1.AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`, 400);
         }
         const existing = await userRepository_1.userRepository.findByEmail(email);
         if (existing) {

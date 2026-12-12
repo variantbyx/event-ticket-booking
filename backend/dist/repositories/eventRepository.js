@@ -56,7 +56,7 @@ class EventRepository {
     }
     async updateById(id, updates) {
         return Event_1.default.findByIdAndUpdate(id, updates, {
-            new: true,
+            returnDocument: 'after',
             runValidators: true,
         });
     }
@@ -68,10 +68,10 @@ class EventRepository {
             _id: eventId,
             dateTime: { $gt: now },
             seatsAvailable: { $gte: tickets },
-        }, { $inc: { seatsAvailable: -tickets } }, { new: true });
+        }, { $inc: { seatsAvailable: -tickets } }, { returnDocument: 'after' });
     }
     async incrementSeats(eventId, seats) {
-        return Event_1.default.findByIdAndUpdate(eventId, { $inc: { seatsAvailable: seats } }, { new: true });
+        return Event_1.default.findByIdAndUpdate(eventId, { $inc: { seatsAvailable: seats } }, { returnDocument: 'after' });
     }
 }
 exports.EventRepository = EventRepository;

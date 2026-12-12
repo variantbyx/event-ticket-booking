@@ -3,6 +3,9 @@ import jwt, { SignOptions } from 'jsonwebtoken';
 import { AppError } from '../middlewares/errorHandler';
 import { userRepository } from '../repositories/userRepository';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 6;
+
 export class AuthService {
     private generateToken(userId: string, role: 'USER' | 'ADMIN'): string {
         const secret = process.env.JWT_SECRET;
@@ -27,6 +30,17 @@ export class AuthService {
 
         if (!name || !email || !password) {
             throw new AppError('Name, email, and password are required', 400);
+        }
+
+        if (typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
+            throw new AppError('Please provide a valid email address', 400);
+        }
+
+        if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+            throw new AppError(
+                `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`,
+                400
+            );
         }
 
         const existing = await userRepository.findByEmail(email);

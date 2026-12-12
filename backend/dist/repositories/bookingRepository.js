@@ -18,7 +18,7 @@ class BookingRepository {
             .sort({ bookedAt: -1 });
     }
     async transitionToCancelledIfConfirmed(id) {
-        return Booking_1.default.findOneAndUpdate({ _id: id, status: 'confirmed' }, { $set: { status: 'cancelled' } }, { new: true });
+        return Booking_1.default.findOneAndUpdate({ _id: id, status: 'confirmed' }, { $set: { status: 'cancelled' } }, { returnDocument: 'after' });
     }
 }
 exports.BookingRepository = BookingRepository;

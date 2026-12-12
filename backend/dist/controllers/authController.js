@@ -4,7 +4,8 @@ exports.login = exports.register = void 0;
 const authService_1 = require("../services/authService");
 const register = async (req, res, next) => {
     try {
-        const user = await authService_1.authService.register(req.body);
+        const body = req.body ?? {};
+        const user = await authService_1.authService.register(body);
         return res.status(201).json({ user });
     }
     catch (err) {
@@ -14,7 +15,8 @@ const register = async (req, res, next) => {
 exports.register = register;
 const login = async (req, res, next) => {
     try {
-        const result = await authService_1.authService.login(req.body);
+        const body = req.body ?? {};
+        const result = await authService_1.authService.login(body);
         return res.status(200).json(result);
     }
     catch (err) {

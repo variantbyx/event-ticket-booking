@@ -70,7 +70,7 @@ export class EventRepository {
 
     async updateById(id: string, updates: Partial<IEvent>): Promise<HydratedDocument<IEvent> | null> {
         return Event.findByIdAndUpdate(id, updates, {
-            new: true,
+            returnDocument: 'after',
             runValidators: true,
         });
     }
@@ -91,7 +91,7 @@ export class EventRepository {
                 seatsAvailable: { $gte: tickets },
             },
             { $inc: { seatsAvailable: -tickets } },
-            { new: true }
+            { returnDocument: 'after' }
         );
     }
 
@@ -99,7 +99,7 @@ export class EventRepository {
         return Event.findByIdAndUpdate(
             eventId,
             { $inc: { seatsAvailable: seats } },
-            { new: true }
+            { returnDocument: 'after' }
         );
     }
 }

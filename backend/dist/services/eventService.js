@@ -3,6 +3,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.eventService = exports.EventService = void 0;
 const errorHandler_1 = require("../middlewares/errorHandler");
 const eventRepository_1 = require("../repositories/eventRepository");
+const parseValidDate = (value, errorMessage) => {
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+        throw new errorHandler_1.AppError(errorMessage, 400);
+    }
+    return parsed;
+};
 class EventService {
     async createEvent(input) {
         const { eventCode, name, venue, category, dateTime, ticketPrice, seatsAvailable } = input;
@@ -15,6 +22,7 @@ class EventService {
         if (seatsAvailable === undefined || !Number.isInteger(seatsAvailable) || seatsAvailable < 0) {
             throw new errorHandler_1.AppError('Seats available must be a non-negative integer', 400);
         }
+        const parsedDate = parseValidDate(dateTime, 'Invalid event dateTime');
         const existing = await eventRepository_1.eventRepository.findByCode(eventCode);
         if (existing) {
             throw new errorHandler_1.AppError(`Event with code ${eventCode.toUpperCase()} already exists`, 409);
@@ -24,7 +32,7 @@ class EventService {
             name,
             venue,
             category,
-            dateTime: new Date(dateTime),
+            dateTime: parsedDate,
             ticketPrice,
             seatsAvailable,
         });
@@ -44,10 +52,19 @@ class EventService {
             filters.category = rawQuery.category.trim();
         }
         if (typeof rawQuery.startDate === 'string' && rawQuery.startDate.trim()) {
-            filters.startDate = rawQuery.startDate.trim();
+            const start = rawQuery.startDate.trim();
+            parseValidDate(start, 'Invalid startDate');
+            filters.startDate = start;
         }
         if (typeof rawQuery.endDate === 'string' && rawQuery.endDate.trim()) {
-            filters.endDate = rawQuery.endDate.trim();
+            const end = rawQuery.endDate.trim();
+            parseValidDate(end, 'Invalid endDate');
+            filters.endDate = end;
+        }
+        if (filters.startDate &&
+            filters.endDate &&
+            new Date(filters.startDate) > new Date(filters.endDate)) {
+            throw new errorHandler_1.AppError('startDate cannot be after endDate', 400);
         }
         if (rawQuery.minPrice !== undefined && rawQuery.minPrice !== '') {
             const parsed = Number(rawQuery.minPrice);
@@ -63,6 +80,11 @@ class EventService {
             }
             filters.maxPrice = parsed;
         }
+        if (filters.minPrice !== undefined &&
+            filters.maxPrice !== undefined &&
+            filters.minPrice > filters.maxPrice) {
+            throw new errorHandler_1.AppError('minPrice cannot be greater than maxPrice', 400);
+        }
         return eventRepository_1.eventRepository.searchUpcoming(filters);
     }
     async updateEvent(id, updates) {
@@ -73,6 +95,9 @@ class EventService {
                 throw new errorHandler_1.AppError(`Event with code ${normalized} already exists`, 409);
             }
             updates.eventCode = normalized;
+        }
+        if (updates.dateTime !== undefined) {
+            updates.dateTime = parseValidDate(updates.dateTime, 'Invalid event dateTime');
         }
         if (updates.ticketPrice !== undefined && updates.ticketPrice < 0) {
             throw new errorHandler_1.AppError('Ticket price must be zero or positive', 400);
