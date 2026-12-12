@@ -1,8 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { eventService } from '../services/eventService';
-
-const getParamId = (param: string | string[]): string =>
-    Array.isArray(param) ? param[0] : param;
+import { getParamId } from '../utils/params';
 
 export const createEvent = async (
     req: Request,

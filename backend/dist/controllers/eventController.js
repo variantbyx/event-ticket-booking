@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.deleteEvent = exports.updateEvent = exports.searchEvents = exports.getUpcomingEvents = exports.createEvent = void 0;
 const eventService_1 = require("../services/eventService");
-const getParamId = (param) => Array.isArray(param) ? param[0] : param;
+const params_1 = require("../utils/params");
 const createEvent = async (req, res, next) => {
     try {
         const event = await eventService_1.eventService.createEvent(req.body);
@@ -35,7 +35,7 @@ const searchEvents = async (req, res, next) => {
 exports.searchEvents = searchEvents;
 const updateEvent = async (req, res, next) => {
     try {
-        const event = await eventService_1.eventService.updateEvent(getParamId(req.params.id), req.body);
+        const event = await eventService_1.eventService.updateEvent((0, params_1.getParamId)(req.params.id), req.body);
         return res.status(200).json({ event });
     }
     catch (err) {
@@ -45,7 +45,7 @@ const updateEvent = async (req, res, next) => {
 exports.updateEvent = updateEvent;
 const deleteEvent = async (req, res, next) => {
     try {
-        await eventService_1.eventService.deleteEvent(getParamId(req.params.id));
+        await eventService_1.eventService.deleteEvent((0, params_1.getParamId)(req.params.id));
         return res.status(200).json({ message: 'Event deleted successfully' });
     }
     catch (err) {

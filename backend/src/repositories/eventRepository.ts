@@ -78,6 +78,30 @@ export class EventRepository {
     async deleteById(id: string): Promise<HydratedDocument<IEvent> | null> {
         return Event.findByIdAndDelete(id);
     }
+
+    async decrementSeatsIfUpcomingAndAvailable(
+        eventId: string,
+        tickets: number,
+        now: Date
+    ): Promise<HydratedDocument<IEvent> | null> {
+        return Event.findOneAndUpdate(
+            {
+                _id: eventId,
+                dateTime: { $gt: now },
+                seatsAvailable: { $gte: tickets },
+            },
+            { $inc: { seatsAvailable: -tickets } },
+            { new: true }
+        );
+    }
+
+    async incrementSeats(eventId: string, seats: number): Promise<HydratedDocument<IEvent> | null> {
+        return Event.findByIdAndUpdate(
+            eventId,
+            { $inc: { seatsAvailable: seats } },
+            { new: true }
+        );
+    }
 }
 
 export const eventRepository = new EventRepository();

@@ -63,6 +63,16 @@ class EventRepository {
     async deleteById(id) {
         return Event_1.default.findByIdAndDelete(id);
     }
+    async decrementSeatsIfUpcomingAndAvailable(eventId, tickets, now) {
+        return Event_1.default.findOneAndUpdate({
+            _id: eventId,
+            dateTime: { $gt: now },
+            seatsAvailable: { $gte: tickets },
+        }, { $inc: { seatsAvailable: -tickets } }, { new: true });
+    }
+    async incrementSeats(eventId, seats) {
+        return Event_1.default.findByIdAndUpdate(eventId, { $inc: { seatsAvailable: seats } }, { new: true });
+    }
 }
 exports.EventRepository = EventRepository;
 exports.eventRepository = new EventRepository();
