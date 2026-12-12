@@ -141,6 +141,16 @@ describe('Bookings & Seat Allocation API', () => {
 
             expect(res.statusCode).toBe(400);
         });
+
+        it('returns 404 when booking tickets for a non-existent event ObjectId', async () => {
+            const nonExistentId = new mongoose.Types.ObjectId().toString();
+            const res = await request(app)
+                .post(`/api/events/${nonExistentId}/book`)
+                .set('Authorization', `Bearer ${userToken}`)
+                .send({ tickets: 2 });
+
+            expect(res.statusCode).toBe(404);
+        });
     });
 
     describe('POST /api/events/:id/add-seats', () => {
@@ -168,6 +178,33 @@ describe('Bookings & Seat Allocation API', () => {
 
             expect(adminRes.statusCode).toBe(200);
             expect(adminRes.body.event.seatsAvailable).toBe(75);
+        });
+
+        it('returns 400 for invalid seat counts and 404 for a non-existent event ObjectId', async () => {
+            const event = await Event.create({
+                eventCode: 'SEATS-VAL',
+                name: 'Seat Validation Event',
+                venue: 'Main Hall',
+                category: 'conference',
+                dateTime: futureDate(8),
+                ticketPrice: 400,
+                seatsAvailable: 20,
+            });
+
+            for (const seats of [0, -5, 2.5]) {
+                const badRes = await request(app)
+                    .post(`/api/events/${event._id}/add-seats`)
+                    .set('Authorization', `Bearer ${adminToken}`)
+                    .send({ seats });
+                expect(badRes.statusCode).toBe(400);
+            }
+
+            const nonExistentId = new mongoose.Types.ObjectId().toString();
+            const notFoundRes = await request(app)
+                .post(`/api/events/${nonExistentId}/add-seats`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ seats: 10 });
+            expect(notFoundRes.statusCode).toBe(404);
         });
     });
 
@@ -245,6 +282,19 @@ describe('Bookings & Seat Allocation API', () => {
                 .set('Authorization', `Bearer ${userToken}`);
 
             expect(res.statusCode).toBe(400);
+        });
+
+        it('returns 404 for non-existent booking ID and 400 for invalid booking ID format on cancel', async () => {
+            const nonExistentId = new mongoose.Types.ObjectId().toString();
+            const notFoundRes = await request(app)
+                .post(`/api/bookings/${nonExistentId}/cancel`)
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(notFoundRes.statusCode).toBe(404);
+
+            const invalidIdRes = await request(app)
+                .post('/api/bookings/invalid-booking-id/cancel')
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(invalidIdRes.statusCode).toBe(400);
         });
     });
 });

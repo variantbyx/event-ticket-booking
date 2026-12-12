@@ -56,6 +56,30 @@ describe('Auth API (/api/auth)', () => {
 
             expect(res.statusCode).toBe(409);
         });
+
+        it('rejects registration with missing fields, invalid email, or short password with 400', async () => {
+            const missingRes = await request(app).post('/api/auth/register').send({
+                name: 'Incomplete User',
+            });
+            expect(missingRes.statusCode).toBe(400);
+
+            const emptyBodyRes = await request(app).post('/api/auth/register');
+            expect(emptyBodyRes.statusCode).toBe(400);
+
+            const badEmailRes = await request(app).post('/api/auth/register').send({
+                name: 'Bad Email',
+                email: 'not-an-email',
+                password: 'Password@123',
+            });
+            expect(badEmailRes.statusCode).toBe(400);
+
+            const shortPwdRes = await request(app).post('/api/auth/register').send({
+                name: 'Short Pwd',
+                email: 'short@example.com',
+                password: '12345',
+            });
+            expect(shortPwdRes.statusCode).toBe(400);
+        });
     });
 
     describe('POST /api/auth/login', () => {
@@ -85,6 +109,21 @@ describe('Auth API (/api/auth)', () => {
             });
 
             expect(res.statusCode).toBe(401);
+        });
+
+        it('rejects login with missing email or password with 400', async () => {
+            const missingPwdRes = await request(app).post('/api/auth/login').send({
+                email: 'login@example.com',
+            });
+            expect(missingPwdRes.statusCode).toBe(400);
+
+            const missingEmailRes = await request(app).post('/api/auth/login').send({
+                password: 'Password@123',
+            });
+            expect(missingEmailRes.statusCode).toBe(400);
+
+            const emptyBodyRes = await request(app).post('/api/auth/login');
+            expect(emptyBodyRes.statusCode).toBe(400);
         });
     });
 });

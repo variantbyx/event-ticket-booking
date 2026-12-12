@@ -52,6 +52,23 @@ describe('Events API (/api/events)', () => {
         }
     }, 15000);
 
+    describe('Authentication Guard (/api/events)', () => {
+        it('rejects requests without Authorization header or with an invalid token with 401', async () => {
+            const noAuthRes = await request(app).get('/api/events');
+            expect(noAuthRes.statusCode).toBe(401);
+
+            const badFormatRes = await request(app)
+                .get('/api/events')
+                .set('Authorization', 'Basic abc123');
+            expect(badFormatRes.statusCode).toBe(401);
+
+            const invalidTokenRes = await request(app)
+                .get('/api/events')
+                .set('Authorization', 'Bearer invalid.jwt.token');
+            expect(invalidTokenRes.statusCode).toBe(401);
+        });
+    });
+
     describe('POST /api/events', () => {
         it('allows ADMIN to create a new event and returns 201', async () => {
             const res = await request(app)
@@ -118,6 +135,56 @@ describe('Events API (/api/events)', () => {
 
             expect(res.statusCode).toBe(409);
         });
+
+        it('rejects creating an event with missing fields, negative price/seats, or invalid dateTime with 400', async () => {
+            const missingRes = await request(app)
+                .post('/api/events')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ eventCode: 'EVT-MISS', name: 'Incomplete' });
+            expect(missingRes.statusCode).toBe(400);
+
+            const negPriceRes = await request(app)
+                .post('/api/events')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    eventCode: 'EVT-NEGP',
+                    name: 'Neg Price',
+                    venue: 'Hall',
+                    category: 'concert',
+                    dateTime: futureDate(5),
+                    ticketPrice: -10,
+                    seatsAvailable: 10,
+                });
+            expect(negPriceRes.statusCode).toBe(400);
+
+            const negSeatsRes = await request(app)
+                .post('/api/events')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    eventCode: 'EVT-NEGS',
+                    name: 'Neg Seats',
+                    venue: 'Hall',
+                    category: 'concert',
+                    dateTime: futureDate(5),
+                    ticketPrice: 100,
+                    seatsAvailable: -5,
+                });
+            expect(negSeatsRes.statusCode).toBe(400);
+
+            const badDateRes = await request(app)
+                .post('/api/events')
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({
+                    eventCode: 'EVT-BADDATE',
+                    name: 'Bad Date',
+                    venue: 'Hall',
+                    category: 'concert',
+                    dateTime: 'not-a-valid-date',
+                    ticketPrice: 100,
+                    seatsAvailable: 10,
+                });
+            expect(badDateRes.statusCode).toBe(400);
+        });
     });
 
     describe('GET /api/events & GET /api/events/search', () => {
@@ -174,6 +241,66 @@ describe('Events API (/api/events)', () => {
             expect(res.body.events).toHaveLength(1);
             expect(res.body.events[0].eventCode).toBe('EVT-FUT-1');
         });
+
+        it('filters upcoming events by name, venue, startDate, endDate, and minPrice', async () => {
+            const byNameRes = await request(app)
+                .get('/api/events/search')
+                .query({ name: 'Indie', venue: 'Open' })
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(byNameRes.statusCode).toBe(200);
+            expect(byNameRes.body.events).toHaveLength(1);
+            expect(byNameRes.body.events[0].eventCode).toBe('EVT-FUT-1');
+
+            const byRangeRes = await request(app)
+                .get('/api/events/search')
+                .query({
+                    startDate: futureDate(10),
+                    endDate: futureDate(20),
+                    minPrice: 2000,
+                })
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(byRangeRes.statusCode).toBe(200);
+            expect(byRangeRes.body.events).toHaveLength(1);
+            expect(byRangeRes.body.events[0].eventCode).toBe('EVT-FUT-2');
+        });
+
+        it('rejects invalid price and date search parameters with 400', async () => {
+            const badMinPrice = await request(app)
+                .get('/api/events/search')
+                .query({ minPrice: 'abc' })
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(badMinPrice.statusCode).toBe(400);
+
+            const badMaxPrice = await request(app)
+                .get('/api/events/search')
+                .query({ maxPrice: -5 })
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(badMaxPrice.statusCode).toBe(400);
+
+            const invertedPrice = await request(app)
+                .get('/api/events/search')
+                .query({ minPrice: 2000, maxPrice: 500 })
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(invertedPrice.statusCode).toBe(400);
+
+            const badStartDate = await request(app)
+                .get('/api/events/search')
+                .query({ startDate: 'invalid-date' })
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(badStartDate.statusCode).toBe(400);
+
+            const badEndDate = await request(app)
+                .get('/api/events/search')
+                .query({ endDate: 'invalid-date' })
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(badEndDate.statusCode).toBe(400);
+
+            const invertedDates = await request(app)
+                .get('/api/events/search')
+                .query({ startDate: futureDate(10), endDate: futureDate(2) })
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(invertedDates.statusCode).toBe(400);
+        });
     });
 
     describe('PUT & DELETE /api/events/:id', () => {
@@ -202,6 +329,68 @@ describe('Events API (/api/events)', () => {
                 .set('Authorization', `Bearer ${adminToken}`);
 
             expect(deleteRes.statusCode).toBe(200);
+        });
+
+        it('validates duplicate code (409), invalid fields (400), and missing/invalid IDs (404/400) on update & delete', async () => {
+            const first = await Event.create({
+                eventCode: 'EVT-ONE',
+                name: 'Event One',
+                venue: 'Venue A',
+                category: 'concert',
+                dateTime: futureDate(8),
+                ticketPrice: 500,
+                seatsAvailable: 100,
+            });
+            const second = await Event.create({
+                eventCode: 'EVT-TWO',
+                name: 'Event Two',
+                venue: 'Venue B',
+                category: 'sports',
+                dateTime: futureDate(9),
+                ticketPrice: 700,
+                seatsAvailable: 50,
+            });
+
+            const dupCodeRes = await request(app)
+                .put(`/api/events/${second._id}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ eventCode: 'EVT-ONE' });
+            expect(dupCodeRes.statusCode).toBe(409);
+
+            const badDateRes = await request(app)
+                .put(`/api/events/${first._id}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ dateTime: 'not-a-date' });
+            expect(badDateRes.statusCode).toBe(400);
+
+            const negPriceRes = await request(app)
+                .put(`/api/events/${first._id}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ ticketPrice: -100 });
+            expect(negPriceRes.statusCode).toBe(400);
+
+            const badSeatsRes = await request(app)
+                .put(`/api/events/${first._id}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ seatsAvailable: -1 });
+            expect(badSeatsRes.statusCode).toBe(400);
+
+            const nonExistentId = new mongoose.Types.ObjectId().toString();
+            const updateNotFoundRes = await request(app)
+                .put(`/api/events/${nonExistentId}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ name: 'Ghost Event' });
+            expect(updateNotFoundRes.statusCode).toBe(404);
+
+            const deleteNotFoundRes = await request(app)
+                .delete(`/api/events/${nonExistentId}`)
+                .set('Authorization', `Bearer ${adminToken}`);
+            expect(deleteNotFoundRes.statusCode).toBe(404);
+
+            const invalidIdRes = await request(app)
+                .delete('/api/events/not-an-object-id')
+                .set('Authorization', `Bearer ${adminToken}`);
+            expect(invalidIdRes.statusCode).toBe(400);
         });
     });
 });
