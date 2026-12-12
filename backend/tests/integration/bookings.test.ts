@@ -151,6 +151,118 @@ describe('Bookings & Seat Allocation API', () => {
 
             expect(res.statusCode).toBe(404);
         });
+
+        it('rejects non-numeric, negative, and null ticket payloads without mutating seatsAvailable', async () => {
+            const event = await Event.create({
+                eventCode: 'BOOK-TYPES',
+                name: 'Type Check Event',
+                venue: 'Main Hall',
+                category: 'conference',
+                dateTime: futureDate(6),
+                ticketPrice: 250,
+                seatsAvailable: 10,
+            });
+
+            for (const tickets of ['2', -3, null]) {
+                const res = await request(app)
+                    .post(`/api/events/${event._id}/book`)
+                    .set('Authorization', `Bearer ${userToken}`)
+                    .send({ tickets });
+                expect(res.statusCode).toBe(400);
+            }
+
+            const refreshed = await Event.findById(event._id);
+            expect(refreshed?.seatsAvailable).toBe(10);
+        });
+
+        it('prevents overbooking under concurrent requests for remaining seats', async () => {
+            const event = await Event.create({
+                eventCode: 'RACE-BOOK',
+                name: 'Concurrent Show',
+                venue: 'Hall',
+                category: 'concert',
+                dateTime: futureDate(5),
+                ticketPrice: 200,
+                seatsAvailable: 5,
+            });
+
+            const results = await Promise.all([
+                request(app)
+                    .post(`/api/events/${event._id}/book`)
+                    .set('Authorization', `Bearer ${userToken}`)
+                    .send({ tickets: 2 }),
+                request(app)
+                    .post(`/api/events/${event._id}/book`)
+                    .set('Authorization', `Bearer ${otherUserToken}`)
+                    .send({ tickets: 2 }),
+                request(app)
+                    .post(`/api/events/${event._id}/book`)
+                    .set('Authorization', `Bearer ${adminToken}`)
+                    .send({ tickets: 2 }),
+            ]);
+
+            const successes = results.filter((r) => r.statusCode === 201);
+            const conflicts = results.filter((r) => r.statusCode === 409);
+            expect(successes).toHaveLength(2);
+            expect(conflicts).toHaveLength(1);
+
+            const refreshed = await Event.findById(event._id);
+            expect(refreshed?.seatsAvailable).toBe(1);
+        });
+
+        it('snapshots totalPrice with 2-decimal precision, ignores client totalPrice, handles free events, and survives price updates or event deletion', async () => {
+            const decimalEvent = await Event.create({
+                eventCode: 'PRICE-DEC',
+                name: 'Decimal Price Event',
+                venue: 'Hall',
+                category: 'conference',
+                dateTime: futureDate(5),
+                ticketPrice: 199.99,
+                seatsAvailable: 10,
+            });
+            const freeEvent = await Event.create({
+                eventCode: 'PRICE-FREE',
+                name: 'Free Community Meetup',
+                venue: 'Town Hall',
+                category: 'conference',
+                dateTime: futureDate(6),
+                ticketPrice: 0,
+                seatsAvailable: 20,
+            });
+
+            const decimalBookRes = await request(app)
+                .post(`/api/events/${decimalEvent._id}/book`)
+                .set('Authorization', `Bearer ${userToken}`)
+                .send({ tickets: 3, totalPrice: 1 });
+            expect(decimalBookRes.statusCode).toBe(201);
+            expect(decimalBookRes.body.booking.totalPrice).toBe(599.97);
+
+            const freeBookRes = await request(app)
+                .post(`/api/events/${freeEvent._id}/book`)
+                .set('Authorization', `Bearer ${userToken}`)
+                .send({ tickets: 2 });
+            expect(freeBookRes.statusCode).toBe(201);
+            expect(freeBookRes.body.booking.totalPrice).toBe(0);
+
+            await Event.findByIdAndUpdate(decimalEvent._id, { ticketPrice: 999 });
+            await Event.findByIdAndDelete(freeEvent._id);
+
+            const myRes = await request(app)
+                .get('/api/bookings/me')
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(myRes.statusCode).toBe(200);
+            expect(myRes.body.bookings).toHaveLength(2);
+
+            const decBooking = myRes.body.bookings.find(
+                (b: { _id: string }) => b._id === decimalBookRes.body.booking._id
+            );
+            const freeBooking = myRes.body.bookings.find(
+                (b: { _id: string }) => b._id === freeBookRes.body.booking._id
+            );
+            expect(decBooking.totalPrice).toBe(599.97);
+            expect(freeBooking.totalPrice).toBe(0);
+            expect(freeBooking.event).toBeNull();
+        });
     });
 
     describe('POST /api/events/:id/add-seats', () => {
@@ -205,6 +317,24 @@ describe('Bookings & Seat Allocation API', () => {
                 .set('Authorization', `Bearer ${adminToken}`)
                 .send({ seats: 10 });
             expect(notFoundRes.statusCode).toBe(404);
+
+            const pastEvent = await Event.create({
+                eventCode: 'SEATS-PAST',
+                name: 'Past Event',
+                venue: 'Old Hall',
+                category: 'theatre',
+                dateTime: pastDate(2),
+                ticketPrice: 300,
+                seatsAvailable: 5,
+            });
+            const pastRes = await request(app)
+                .post(`/api/events/${pastEvent._id}/add-seats`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .send({ seats: 10 });
+            expect(pastRes.statusCode).toBe(400);
+
+            const refreshedPast = await Event.findById(pastEvent._id);
+            expect(refreshedPast?.seatsAvailable).toBe(5);
         });
     });
 
@@ -295,6 +425,44 @@ describe('Bookings & Seat Allocation API', () => {
                 .post('/api/bookings/invalid-booking-id/cancel')
                 .set('Authorization', `Bearer ${userToken}`);
             expect(invalidIdRes.statusCode).toBe(400);
+        });
+
+        it('prevents seat inflation on concurrent cancel requests and blocks admin cancelling another user booking', async () => {
+            const event = await Event.create({
+                eventCode: 'RACE-CANC',
+                name: 'Cancel Race Event',
+                venue: 'Hall',
+                category: 'theatre',
+                dateTime: futureDate(5),
+                ticketPrice: 300,
+                seatsAvailable: 10,
+            });
+
+            const bookRes = await request(app)
+                .post(`/api/events/${event._id}/book`)
+                .set('Authorization', `Bearer ${userToken}`)
+                .send({ tickets: 4 });
+            const bookingId = bookRes.body.booking._id;
+
+            const adminCancel = await request(app)
+                .post(`/api/bookings/${bookingId}/cancel`)
+                .set('Authorization', `Bearer ${adminToken}`);
+            expect(adminCancel.statusCode).toBe(403);
+
+            const cancelResults = await Promise.all([
+                request(app)
+                    .post(`/api/bookings/${bookingId}/cancel`)
+                    .set('Authorization', `Bearer ${userToken}`),
+                request(app)
+                    .post(`/api/bookings/${bookingId}/cancel`)
+                    .set('Authorization', `Bearer ${userToken}`),
+            ]);
+
+            const statuses = cancelResults.map((r) => r.statusCode).sort();
+            expect(statuses).toEqual([200, 400]);
+
+            const refreshed = await Event.findById(event._id);
+            expect(refreshed?.seatsAvailable).toBe(10);
         });
     });
 });

@@ -22,9 +22,12 @@ export class BookingRepository {
             .sort({ bookedAt: -1 });
     }
 
-    async transitionToCancelledIfConfirmed(id: string): Promise<HydratedDocument<IBooking> | null> {
+    async transitionToCancelledIfConfirmed(
+        id: string,
+        userId: string
+    ): Promise<HydratedDocument<IBooking> | null> {
         return Booking.findOneAndUpdate(
-            { _id: id, status: 'confirmed' },
+            { _id: id, user: userId, status: 'confirmed' },
             { $set: { status: 'cancelled' } },
             { returnDocument: 'after' }
         );

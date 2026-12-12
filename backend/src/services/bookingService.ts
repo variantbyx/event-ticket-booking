@@ -40,7 +40,7 @@ export class BookingService {
         );
 
         if (!updatedEvent) {
-            throw new AppError('Unable to allocate seats; event may have started or sold out', 400);
+            throw new AppError('Unable to allocate seats; event may have started or sold out', 409);
         }
 
         try {
@@ -48,7 +48,7 @@ export class BookingService {
                 user: userId,
                 event: eventId,
                 tickets,
-                totalPrice: updatedEvent.ticketPrice * tickets,
+                totalPrice: Math.round(updatedEvent.ticketPrice * tickets * 100) / 100,
                 status: 'confirmed',
             });
         } catch (err) {
@@ -60,6 +60,15 @@ export class BookingService {
     async addSeats(eventId: string, seats: unknown): Promise<HydratedDocument<IEvent>> {
         if (typeof seats !== 'number' || !Number.isInteger(seats) || seats < 1) {
             throw new AppError('Seats to add must be a positive whole number', 400);
+        }
+
+        const existingEvent = await eventRepository.findById(eventId);
+        if (!existingEvent) {
+            throw new AppError('Event not found', 404);
+        }
+
+        if (existingEvent.dateTime <= new Date()) {
+            throw new AppError('Cannot add seats to a past event', 400);
         }
 
         const updated = await eventRepository.incrementSeats(eventId, seats);
@@ -97,7 +106,10 @@ export class BookingService {
             throw new AppError('Cannot cancel booking after the event has started', 400);
         }
 
-        const cancelledBooking = await bookingRepository.transitionToCancelledIfConfirmed(bookingId);
+        const cancelledBooking = await bookingRepository.transitionToCancelledIfConfirmed(
+            bookingId,
+            userId
+        );
         if (!cancelledBooking) {
             throw new AppError('Booking is already cancelled', 400);
         }
