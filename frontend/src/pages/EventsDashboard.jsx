@@ -97,7 +97,12 @@ export default function EventsDashboard() {
         try {
             const params = {};
             Object.entries(filters).forEach(([key, val]) => {
-                if (val !== '') params[key] = val;
+                if (val !== '') {
+                    params[key] =
+                        key === 'startDate' || key === 'endDate'
+                            ? new Date(val).toISOString()
+                            : val;
+                }
             });
             const { data } = await api.get('/events/search', { params });
             setEvents(data.events);
@@ -141,6 +146,7 @@ export default function EventsDashboard() {
                 type: 'error',
                 text: err.response?.data?.error || 'Booking failed',
             });
+            fetchEvents();
         }
     };
 
@@ -400,12 +406,27 @@ export default function EventsDashboard() {
                                                 step="1"
                                                 disabled={disabled}
                                                 value={ticketInputs[ev._id] ?? 1}
-                                                onChange={(e) =>
-                                                    setTicketInputs({
-                                                        ...ticketInputs,
-                                                        [ev._id]: e.target.value,
-                                                    })
-                                                }
+                                                onChange={(e) => {
+                                                    const raw = e.target.value;
+                                                    if (raw === '') {
+                                                        setTicketInputs({
+                                                            ...ticketInputs,
+                                                            [ev._id]: '',
+                                                        });
+                                                        return;
+                                                    }
+                                                    const parsed = Math.floor(Number(raw));
+                                                    if (!Number.isNaN(parsed)) {
+                                                        const clamped = Math.max(
+                                                            1,
+                                                            Math.min(ev.seatsAvailable, parsed)
+                                                        );
+                                                        setTicketInputs({
+                                                            ...ticketInputs,
+                                                            [ev._id]: clamped,
+                                                        });
+                                                    }
+                                                }}
                                                 className="w-20 px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm disabled:bg-slate-100"
                                             />
                                             <button
