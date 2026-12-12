@@ -1,7 +1,10 @@
 node_modules/
 .env
+.env.*
+!.env.example
 backend/.env
 frontend/.env
-frontend/dist/
+backend/dist/
 backend/coverage/
+frontend/dist/
 .DS_Store
