@@ -40,7 +40,12 @@ jobs:
         run: npm ci
 
       - name: TypeScript type check
-        run: npx tsc --noEmit
+        run: |
+          npx tsc --noEmit
+          npx tsc -p tests/tsconfig.json --noEmit
+
+      - name: Build backend
+        run: npm run build
 
       - name: Run Jest integration tests
         env:
@@ -70,6 +75,9 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm ci
+
+      - name: Lint frontend
+        run: npm run lint
 
       - name: Build frontend
         env:
