@@ -262,18 +262,21 @@ The repository includes a GitHub Actions workflow at [.github/workflows/ci.yml](
 
 ## Application Screenshots
 
-> **Pending Manual Capture:** No UI screenshot image files have been committed to the repository yet (`docs/screenshots/` is not created). Before final submission, start the backend and frontend locally and capture screenshots of the rendered screens below:
+### 1. User Sign In & Registration
+![Login Page](screenshots/Screenshot%202026-12-13%20194232.png)
 
-1. **Login & Registration Views** (`frontend/src/pages/LoginPage.jsx`, `RegisterPage.jsx`)
-2. **Events Dashboard & Search/Filter Controls** (`frontend/src/pages/EventsDashboard.jsx`) — showing live total price preview and disabled buttons on sold-out/past events
-3. **Admin Create/Edit Event Modal & Add-Seats Controls** (`frontend/src/pages/EventsDashboard.jsx`)
-4. **My Bookings Page** (`frontend/src/pages/MyBookingsPage.jsx`) — showing confirmed/cancelled status badges and conditional `Cancel` buttons
+![Registration Page](screenshots/Screenshot%202026-12-13%20194256.png)
 
-Save screenshots under `docs/screenshots/` and embed them here with relative Markdown links:
+### 2. Upcoming Events Dashboard & Search Filters
+![Events Dashboard and Search Bar](screenshots/Screenshot%202026-12-13%20194309.png)
 
-```markdown
-![Events Dashboard](docs/screenshots/events-dashboard.png)
-```
+### 3. Admin Event Creation & Duplicate Code Validation
+![Admin Create Event Modal](screenshots/Screenshot%202026-12-13%20200332.png)
+
+![Duplicate Event Code Validation](screenshots/Screenshot%202026-12-13%20200343.png)
+
+### 4. My Bookings History
+![My Bookings Page](screenshots/Screenshot%202026-12-13%20200419.png)
 
 ---
 

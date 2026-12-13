@@ -47,6 +47,7 @@ export default function EventsDashboard() {
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [eventForm, setEventForm] = useState(emptyEventForm);
+    const [modalError, setModalError] = useState('');
 
     const fetchEvents = async () => {
         setLoading(true);
@@ -169,11 +170,13 @@ export default function EventsDashboard() {
     const openCreateModal = () => {
         setEditingId(null);
         setEventForm(emptyEventForm);
+        setModalError('');
         setShowModal(true);
     };
 
     const openEditModal = (ev) => {
         setEditingId(ev._id);
+        setModalError('');
         setEventForm({
             eventCode: ev.eventCode,
             name: ev.name,
@@ -188,13 +191,21 @@ export default function EventsDashboard() {
 
     const handleSaveEvent = async (e) => {
         e.preventDefault();
+        setModalError('');
         setBanner({ type: '', text: '' });
+
+        const selectedDate = new Date(eventForm.dateTime);
+        if (Number.isNaN(selectedDate.getTime()) || selectedDate <= new Date()) {
+            setModalError('Event date and time must be in the future to appear as an upcoming event.');
+            return;
+        }
+
         const payload = {
             eventCode: eventForm.eventCode,
             name: eventForm.name,
             venue: eventForm.venue,
             category: eventForm.category,
-            dateTime: new Date(eventForm.dateTime).toISOString(),
+            dateTime: selectedDate.toISOString(),
             ticketPrice: Number(eventForm.ticketPrice),
             seatsAvailable: Number(eventForm.seatsAvailable),
         };
@@ -210,10 +221,7 @@ export default function EventsDashboard() {
             setShowModal(false);
             fetchEvents();
         } catch (err) {
-            setBanner({
-                type: 'error',
-                text: err.response?.data?.error || 'Failed to save event',
-            });
+            setModalError(err.response?.data?.error || 'Failed to save event');
         }
     };
 
@@ -502,6 +510,11 @@ export default function EventsDashboard() {
                         <h2 className="text-lg font-bold text-slate-900">
                             {editingId ? 'Edit Event' : 'Create New Event'}
                         </h2>
+                        {modalError && (
+                            <div className="p-2.5 rounded-lg bg-red-50 text-red-700 text-xs border border-red-200">
+                                {modalError}
+                            </div>
+                        )}
                         <form onSubmit={handleSaveEvent} className="space-y-3">
                             <input
                                 type="text"
@@ -547,6 +560,7 @@ export default function EventsDashboard() {
                             </select>
                             <input
                                 type="datetime-local"
+                                min={toLocalDateTimeInput(new Date().toISOString())}
                                 required
                                 value={eventForm.dateTime}
                                 onChange={(e) =>

@@ -262,6 +262,13 @@ describe('Events API (/api/events)', () => {
             expect(byRangeRes.statusCode).toBe(200);
             expect(byRangeRes.body.events).toHaveLength(1);
             expect(byRangeRes.body.events[0].eventCode).toBe('EVT-FUT-2');
+
+            const regexSafeRes = await request(app)
+                .get('/api/events/search')
+                .query({ name: 'Indie (Test) [Live] +' })
+                .set('Authorization', `Bearer ${userToken}`);
+            expect(regexSafeRes.statusCode).toBe(200);
+            expect(regexSafeRes.body.events).toHaveLength(0);
         });
 
         it('rejects invalid price and date search parameters with 400', async () => {

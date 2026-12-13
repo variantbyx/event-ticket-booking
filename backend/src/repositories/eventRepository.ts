@@ -11,6 +11,9 @@ export interface EventSearchFilters {
     maxPrice?: number;
 }
 
+const escapeRegex = (value: string): string =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 export class EventRepository {
     async create(data: Partial<IEvent>): Promise<HydratedDocument<IEvent>> {
         return Event.create(data);
@@ -35,11 +38,11 @@ export class EventRepository {
         };
 
         if (filters.name) {
-            query.name = { $regex: filters.name, $options: 'i' };
+            query.name = { $regex: escapeRegex(filters.name), $options: 'i' };
         }
 
         if (filters.venue) {
-            query.venue = { $regex: filters.venue, $options: 'i' };
+            query.venue = { $regex: escapeRegex(filters.venue), $options: 'i' };
         }
 
         if (filters.category) {
